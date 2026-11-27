@@ -148,6 +148,12 @@ static inline int ena_xdp_execute(struct ena_ring *rx_ring,
 		else
 			ena_update_tx_stats(xdp_ring, 1, xdpf->len);
 
+		/* The doorbell for XDP_TX is rung once per NAPI batch. Flush the WC (LLQ) buffers
+		 * before releasing the lock: otherwise another CPU sending from the stack on this
+		 * queue can take the lock and ring a doorbell that covers descriptors whose WC data
+		 * has not reached the device yet (same hazard as ena_xdp_xmit, see 2f4c6f3).
+		 */
+		wmb();
 		__netif_tx_unlock(txq);
 		xdp_stat = &rx_ring->rx_stats.xdp_tx;
 		verdict = ENA_XDP_TX;
